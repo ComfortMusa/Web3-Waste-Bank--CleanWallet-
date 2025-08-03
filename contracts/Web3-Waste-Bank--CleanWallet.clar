@@ -6,6 +6,7 @@
 (define-constant err-insufficient-balance (err u104))
 (define-constant err-bin-not-found (err u105))
 (define-constant err-invalid-hub (err u106))
+(define-constant err-week-not-ended (err u107))
 
 (define-fungible-token clean-token)
 
@@ -40,6 +41,25 @@
 
 (define-data-var collection-nonce uint u0)
 (define-data-var token-per-kg uint u10)
+(define-data-var current-week uint u0)
+(define-data-var week-start-block uint u0)
+
+(define-map weekly-stats 
+    {collector: principal, week: uint} 
+    {
+        collections: uint,
+        weight-collected: uint
+    }
+)
+
+(define-map weekly-leaderboard 
+    {week: uint, rank: uint} 
+    {
+        collector: principal,
+        total-weight: uint,
+        bonus-awarded: bool
+    }
+)
 
 (define-public (register-collector)
     (let ((collector tx-sender))
@@ -76,6 +96,9 @@
         (nonce (var-get collection-nonce))
         (bin (unwrap! (map-get? smart-bins bin-id) err-bin-not-found))
         (collector-data (unwrap! (map-get? waste-collectors collector) err-not-registered))
+        (week (get-current-week))
+        (weekly-key {collector: collector, week: week})
+        (current-stats (default-to {collections: u0, weight-collected: u0} (map-get? weekly-stats weekly-key)))
     )
         (asserts! (> weight u0) err-invalid-amount)
         (asserts! (get active bin) err-bin-not-found)
@@ -87,7 +110,6 @@
                 collector: collector,
                 bin-id: bin-id,
                 amount: weight,
-
                 timestamp: burn-block-height
             }
         )
@@ -106,6 +128,13 @@
                     total-collections: (+ (get total-collections bin) u1)
                 }
             )
+        )
+        
+        (map-set weekly-stats weekly-key
+            {
+                collections: (+ (get collections current-stats) u1),
+                weight-collected: (+ (get weight-collected current-stats) weight)
+            }
         )
         
         (var-set collection-nonce (+ nonce u1))
@@ -131,4 +160,74 @@
 
 (define-read-only (get-collection-record (record-id uint))
     (ok (unwrap! (map-get? collection-records record-id) err-bin-not-found))
+)
+
+(define-read-only (get-current-week)
+    (let ((blocks-passed (- burn-block-height (var-get week-start-block))))
+        (+ (var-get current-week) (/ blocks-passed u1008))
+    )
+)
+
+(define-public (advance-week)
+    (let (
+        (new-week (get-current-week))
+        (current (var-get current-week))
+    )
+        (asserts! (> new-week current) err-week-not-ended)
+        (var-set current-week new-week)
+        (var-set week-start-block burn-block-height)
+        (ok new-week)
+    )
+)
+
+(define-public (finalize-weekly-leaderboard (week uint) (top-collectors (list 3 principal)))
+    (begin
+        (asserts! (is-eq tx-sender contract-owner) err-owner-only)
+        (asserts! (< week (get-current-week)) err-week-not-ended)
+        
+        (fold finalize-collector-ranking top-collectors {week: week, rank: u1})
+        (ok true)
+    )
+)
+
+(define-private (finalize-collector-ranking (collector principal) (context {week: uint, rank: uint}))
+    (let (
+        (week (get week context))
+        (rank (get rank context))
+        (weekly-key {collector: collector, week: week})
+        (stats (default-to {collections: u0, weight-collected: u0} (map-get? weekly-stats weekly-key)))
+        (bonus-amount (* (get weight-collected stats) u5))
+    )
+        (map-set weekly-leaderboard {week: week, rank: rank}
+            {
+                collector: collector,
+                total-weight: (get weight-collected stats),
+                bonus-awarded: false
+            }
+        )
+        
+        (if (and (> bonus-amount u0) (<= rank u3))
+            (begin
+                (unwrap-panic (ft-mint? clean-token bonus-amount collector))
+                (map-set weekly-leaderboard {week: week, rank: rank}
+                    {
+                        collector: collector,
+                        total-weight: (get weight-collected stats),
+                        bonus-awarded: true
+                    }
+                )
+            )
+            true
+        )
+        
+        {week: week, rank: (+ rank u1)}
+    )
+)
+
+(define-read-only (get-weekly-stats (collector principal) (week uint))
+    (ok (default-to {collections: u0, weight-collected: u0} (map-get? weekly-stats {collector: collector, week: week})))
+)
+
+(define-read-only (get-leaderboard-entry (week uint) (rank uint))
+    (ok (map-get? weekly-leaderboard {week: week, rank: rank}))
 )
