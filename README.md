@@ -1,2 +1,82 @@
-# Web3 Waste Bank (CleanWallet)
+# 🌍 CleanWallet: Web3 Waste Bank
+
+> Empowering waste collectors through blockchain technology 🌱
+
+## 📋 Overview
+
+CleanWallet is a decentralized waste management system that incentivizes recycling by rewarding waste collectors with tokens. The system uses smart bins and a reputation system to create a transparent and efficient recycling ecosystem.
+
+## ✨ Features
+
+- 🗑️ Smart bin management system
+- 👤 Waste collector registration and tracking
+- 💰 Token rewards for waste collection
+- 📊 Collection records and reputation system
+- 💱 Token transfer capabilities
+
+## 🚀 Getting Started
+
+### Prerequisites
+
+- Clarinet
+- Stacks wallet
+
+### Contract Deployment
+
+1. Clone the repository
+2. Navigate to the project directory
+3. Deploy using Clarinet:
+```bash
+clarinet deploy
+```
+
+## 📝 Contract Functions
+
+### For Collectors
+- `register-collector`: Register as a waste collector
+- `record-waste-collection`: Record waste collection and receive tokens
+- `transfer-tokens`: Transfer earned tokens
+- `get-collector-info`: View collector statistics
+
+### For Administrators
+- `register-smart-bin`: Register new smart bins
+- `get-bin-info`: View bin information
+- `get-collection-record`: Access collection records
+
+## 🤝 Contributing
+
+Feel free to submit issues and enhancement requests!
+
+## 📜 License
+
+MIT
+```
+
+Git Commit Message:
+```
+feat: implement CleanWallet MVP with waste collection tracking and token rewards
+```
+
+PR Title:
+```
+✨ MVP: CleanWallet Web3 Waste Management System
+```
+
+PR Description:
+```
+This PR introduces the initial MVP for the CleanWallet system, including:
+
+- Smart contract implementation for waste collection tracking
+- Token reward system for collectors
+- Smart bin management
+- Basic collector registration and reputation system
+- Collection record keeping
+
+The implementation focuses on core functionality while maintaining simplicity and scalability for future enhancements.
+
+Testing completed:
+- Contract deployment
+- Basic function execution
+- Token minting and transfer
+- Access control validation
 
