@@ -7,6 +7,7 @@
 (define-constant err-bin-not-found (err u105))
 (define-constant err-invalid-hub (err u106))
 (define-constant err-week-not-ended (err u107))
+(define-constant err-paused (err u108))
 
 (define-fungible-token clean-token)
 
@@ -43,6 +44,7 @@
 (define-data-var token-per-kg uint u10)
 (define-data-var current-week uint u0)
 (define-data-var week-start-block uint u0)
+(define-data-var paused bool false)
 
 (define-map weekly-stats 
     {collector: principal, week: uint} 
@@ -61,10 +63,37 @@
     }
 )
 
+(define-read-only (get-collector-info (collector principal))
+    (ok (unwrap! (map-get? waste-collectors collector) err-not-registered))
+)
+
+(define-read-only (get-bin-info (bin-id uint))
+    (ok (unwrap! (map-get? smart-bins bin-id) err-bin-not-found))
+)
+
+(define-read-only (get-collection-record (record-id uint))
+    (ok (unwrap! (map-get? collection-records record-id) err-bin-not-found))
+)
+
+(define-read-only (get-current-week)
+    (let ((blocks-passed (- burn-block-height (var-get week-start-block))))
+        (+ (var-get current-week) (/ blocks-passed u1008))
+    )
+)
+
+(define-read-only (get-weekly-stats (collector principal) (week uint))
+    (ok (default-to {collections: u0, weight-collected: u0} (map-get? weekly-stats {collector: collector, week: week})))
+)
+
+(define-read-only (get-leaderboard-entry (week uint) (rank uint))
+    (ok (map-get? weekly-leaderboard {week: week, rank: rank}))
+)
+
 (define-public (register-collector)
     (let ((collector tx-sender))
+        (asserts! (not (var-get paused)) err-paused)
         (asserts! (not (default-to false (get registered (map-get? waste-collectors collector)))) err-already-registered)
-        (ok (map-set waste-collectors 
+        (ok (map-set waste-collectors
             collector
             {
                 registered: true,
@@ -77,6 +106,7 @@
 
 (define-public (register-smart-bin (bin-id uint) (location (string-ascii 64)))
     (begin
+        (asserts! (not (var-get paused)) err-paused)
         (asserts! (is-eq tx-sender contract-owner) err-owner-only)
         (ok (map-set smart-bins
             bin-id
@@ -100,11 +130,12 @@
         (weekly-key {collector: collector, week: week})
         (current-stats (default-to {collections: u0, weight-collected: u0} (map-get? weekly-stats weekly-key)))
     )
+        (asserts! (not (var-get paused)) err-paused)
         (asserts! (> weight u0) err-invalid-amount)
         (asserts! (get active bin) err-bin-not-found)
-        
+
         (try! (ft-mint? clean-token (* weight (var-get token-per-kg)) collector))
-        
+
         (map-set collection-records nonce
             {
                 collector: collector,
@@ -113,30 +144,30 @@
                 timestamp: burn-block-height
             }
         )
-        
+
         (map-set waste-collectors collector
-            (merge collector-data 
+            (merge collector-data
                 {
                     total-collections: (+ (get total-collections collector-data) u1)
                 }
             )
         )
-        
+
         (map-set smart-bins bin-id
-            (merge bin 
+            (merge bin
                 {
                     total-collections: (+ (get total-collections bin) u1)
                 }
             )
         )
-        
+
         (map-set weekly-stats weekly-key
             {
                 collections: (+ (get collections current-stats) u1),
                 weight-collected: (+ (get weight-collected current-stats) weight)
             }
         )
-        
+
         (var-set collection-nonce (+ nonce u1))
         (ok true)
     )
@@ -144,27 +175,10 @@
 
 (define-public (transfer-tokens (recipient principal) (amount uint))
     (let ((sender tx-sender))
+        (asserts! (not (var-get paused)) err-paused)
         (asserts! (>= amount u0) err-invalid-amount)
         (try! (ft-transfer? clean-token amount sender recipient))
         (ok true)
-    )
-)
-
-(define-read-only (get-collector-info (collector principal))
-    (ok (unwrap! (map-get? waste-collectors collector) err-not-registered))
-)
-
-(define-read-only (get-bin-info (bin-id uint))
-    (ok (unwrap! (map-get? smart-bins bin-id) err-bin-not-found))
-)
-
-(define-read-only (get-collection-record (record-id uint))
-    (ok (unwrap! (map-get? collection-records record-id) err-bin-not-found))
-)
-
-(define-read-only (get-current-week)
-    (let ((blocks-passed (- burn-block-height (var-get week-start-block))))
-        (+ (var-get current-week) (/ blocks-passed u1008))
     )
 )
 
@@ -173,6 +187,7 @@
         (new-week (get-current-week))
         (current (var-get current-week))
     )
+        (asserts! (not (var-get paused)) err-paused)
         (asserts! (> new-week current) err-week-not-ended)
         (var-set current-week new-week)
         (var-set week-start-block burn-block-height)
@@ -182,6 +197,7 @@
 
 (define-public (finalize-weekly-leaderboard (week uint) (top-collectors (list 3 principal)))
     (begin
+        (asserts! (not (var-get paused)) err-paused)
         (asserts! (is-eq tx-sender contract-owner) err-owner-only)
         (asserts! (< week (get-current-week)) err-week-not-ended)
         
@@ -224,10 +240,18 @@
     )
 )
 
-(define-read-only (get-weekly-stats (collector principal) (week uint))
-    (ok (default-to {collections: u0, weight-collected: u0} (map-get? weekly-stats {collector: collector, week: week})))
+(define-public (pause-contract)
+    (begin
+        (asserts! (is-eq tx-sender contract-owner) err-owner-only)
+        (var-set paused true)
+        (ok true)
+    )
 )
 
-(define-read-only (get-leaderboard-entry (week uint) (rank uint))
-    (ok (map-get? weekly-leaderboard {week: week, rank: rank}))
+(define-public (unpause-contract)
+    (begin
+        (asserts! (is-eq tx-sender contract-owner) err-owner-only)
+        (var-set paused false)
+        (ok true)
+    )
 )
