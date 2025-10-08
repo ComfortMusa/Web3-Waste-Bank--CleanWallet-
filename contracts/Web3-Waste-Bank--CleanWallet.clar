@@ -62,6 +62,14 @@
         bonus-awarded: bool
     }
 )
+(define-map maintenance-reports
+    {bin-id: uint, reporter: principal}
+    {
+        issue: (string-ascii 128),
+        timestamp: uint,
+        resolved: bool
+    }
+)
 
 (define-read-only (get-collector-info (collector principal))
     (ok (unwrap! (map-get? waste-collectors collector) err-not-registered))
@@ -79,6 +87,9 @@
     (let ((blocks-passed (- burn-block-height (var-get week-start-block))))
         (+ (var-get current-week) (/ blocks-passed u1008))
     )
+)
+(define-read-only (get-maintenance-report (bin-id uint) (reporter principal))
+    (ok (map-get? maintenance-reports {bin-id: bin-id, reporter: reporter}))
 )
 
 (define-read-only (get-weekly-stats (collector principal) (week uint))
@@ -253,5 +264,32 @@
         (asserts! (is-eq tx-sender contract-owner) err-owner-only)
         (var-set paused false)
         (ok true)
+    )
+)
+(define-public (report-bin-maintenance (bin-id uint) (issue (string-ascii 128)))
+    (let ((collector tx-sender))
+        (asserts! (not (var-get paused)) err-paused)
+        (asserts! (is-some (map-get? waste-collectors collector)) err-not-registered)
+        (asserts! (is-some (map-get? smart-bins bin-id)) err-bin-not-found)
+        (ok (map-set maintenance-reports
+            {bin-id: bin-id, reporter: collector}
+            {
+                issue: issue,
+                timestamp: burn-block-height,
+                resolved: false
+            }
+        ))
+    )
+)
+(define-public (resolve-maintenance-report (bin-id uint) (reporter principal))
+    (begin
+        (asserts! (is-eq tx-sender contract-owner) err-owner-only)
+        (asserts! (is-some (map-get? maintenance-reports {bin-id: bin-id, reporter: reporter})) err-bin-not-found)
+        (ok (map-set maintenance-reports
+            {bin-id: bin-id, reporter: reporter}
+            (merge (unwrap-panic (map-get? maintenance-reports {bin-id: bin-id, reporter: reporter}))
+                {resolved: true}
+            )
+        ))
     )
 )

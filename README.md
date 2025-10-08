@@ -1,4 +1,4 @@
-# 🌍 CleanWallet: Web3 Waste Bank
+# CleanWallet: Web3 Waste Bank
 
 > Empowering waste collectors through blockchain technology 🌱
 
@@ -13,6 +13,7 @@ CleanWallet is a decentralized waste management system that incentivizes recycli
 - 💰 Token rewards for waste collection
 - 📊 Collection records and reputation system
 - 💱 Token transfer capabilities
+- 🔧 Bin maintenance reporting system
 
 ## 🚀 Getting Started
 
@@ -37,11 +38,14 @@ clarinet deploy
 - `record-waste-collection`: Record waste collection and receive tokens
 - `transfer-tokens`: Transfer earned tokens
 - `get-collector-info`: View collector statistics
+- `report-bin-maintenance`: Report maintenance issues with smart bins
 
 ### For Administrators
 - `register-smart-bin`: Register new smart bins
 - `get-bin-info`: View bin information
 - `get-collection-record`: Access collection records
+- `get-maintenance-report`: Retrieve maintenance report details
+- `resolve-maintenance-report`: Mark maintenance reports as resolved
 
 ## 🤝 Contributing
 
@@ -71,6 +75,7 @@ This PR introduces the initial MVP for the CleanWallet system, including:
 - Smart bin management
 - Basic collector registration and reputation system
 - Collection record keeping
+- Bin maintenance reporting system
 
 The implementation focuses on core functionality while maintaining simplicity and scalability for future enhancements.
 
