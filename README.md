@@ -14,6 +14,7 @@ CleanWallet is a decentralized waste management system that incentivizes recycli
 - 📊 Collection records and reputation system
 - 💱 Token transfer capabilities
 - 🔧 Bin maintenance reporting system
+- 🔒 Token staking mechanism for enhanced engagement
 
 ## 🚀 Getting Started
 
@@ -39,6 +40,9 @@ clarinet deploy
 - `transfer-tokens`: Transfer earned tokens
 - `get-collector-info`: View collector statistics
 - `report-bin-maintenance`: Report maintenance issues with smart bins
+- `stake-tokens`: Lock tokens to earn potential rewards
+- `unstake-tokens`: Unlock previously staked tokens
+- `get-staked-balance`: Check staked token balance
 
 ### For Administrators
 - `register-smart-bin`: Register new smart bins

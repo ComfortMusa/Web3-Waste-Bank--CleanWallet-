@@ -63,13 +63,15 @@
     }
 )
 (define-map maintenance-reports
-    {bin-id: uint, reporter: principal}
-    {
-        issue: (string-ascii 128),
-        timestamp: uint,
-        resolved: bool
-    }
-)
+     {bin-id: uint, reporter: principal}
+     {
+         issue: (string-ascii 128),
+         timestamp: uint,
+         resolved: bool
+     }
+ )
+
+(define-map staked-tokens principal uint)
 
 (define-read-only (get-collector-info (collector principal))
     (ok (unwrap! (map-get? waste-collectors collector) err-not-registered))
@@ -97,8 +99,12 @@
 )
 
 (define-read-only (get-leaderboard-entry (week uint) (rank uint))
-    (ok (map-get? weekly-leaderboard {week: week, rank: rank}))
-)
+     (ok (map-get? weekly-leaderboard {week: week, rank: rank}))
+ )
+
+(define-read-only (get-staked-balance (user principal))
+     (ok (default-to u0 (map-get? staked-tokens user)))
+ )
 
 (define-public (register-collector)
     (let ((collector tx-sender))
@@ -282,14 +288,36 @@
     )
 )
 (define-public (resolve-maintenance-report (bin-id uint) (reporter principal))
-    (begin
-        (asserts! (is-eq tx-sender contract-owner) err-owner-only)
-        (asserts! (is-some (map-get? maintenance-reports {bin-id: bin-id, reporter: reporter})) err-bin-not-found)
-        (ok (map-set maintenance-reports
-            {bin-id: bin-id, reporter: reporter}
-            (merge (unwrap-panic (map-get? maintenance-reports {bin-id: bin-id, reporter: reporter}))
-                {resolved: true}
-            )
-        ))
-    )
-)
+     (begin
+         (asserts! (is-eq tx-sender contract-owner) err-owner-only)
+         (asserts! (is-some (map-get? maintenance-reports {bin-id: bin-id, reporter: reporter})) err-bin-not-found)
+         (ok (map-set maintenance-reports
+             {bin-id: bin-id, reporter: reporter}
+             (merge (unwrap-panic (map-get? maintenance-reports {bin-id: bin-id, reporter: reporter}))
+                 {resolved: true}
+             )
+         ))
+     )
+ )
+
+(define-public (stake-tokens (amount uint))
+     (let ((user tx-sender))
+         (asserts! (not (var-get paused)) err-paused)
+         (asserts! (> amount u0) err-invalid-amount)
+         (asserts! (>= (ft-get-balance clean-token user) amount) err-insufficient-balance)
+         (try! (ft-transfer? clean-token amount user (as-contract tx-sender)))
+         (map-set staked-tokens user (+ (default-to u0 (map-get? staked-tokens user)) amount))
+         (ok true)
+     )
+ )
+
+(define-public (unstake-tokens (amount uint))
+     (let ((user tx-sender) (current-stake (default-to u0 (map-get? staked-tokens user))))
+         (asserts! (not (var-get paused)) err-paused)
+         (asserts! (> amount u0) err-invalid-amount)
+         (asserts! (>= current-stake amount) err-insufficient-balance)
+         (try! (as-contract (ft-transfer? clean-token amount tx-sender user)))
+         (map-set staked-tokens user (- current-stake amount))
+         (ok true)
+     )
+ )
