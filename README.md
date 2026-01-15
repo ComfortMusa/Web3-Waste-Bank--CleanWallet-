@@ -89,3 +89,12 @@ Testing completed:
 - Token minting and transfer
 - Access control validation
 
+## ✨ New Features
+
+- 🔥 Token Burning for Reputation Enhancement: Collectors can voluntarily burn clean-tokens to boost their reputation score, fostering deeper engagement and adding deflationary mechanics to the token economy.
+
+## 📝 Additional Contract Functions
+
+### For Collectors
+- `burn-for-reputation`: Burn tokens to increase reputation score (100 tokens per reputation point)
+

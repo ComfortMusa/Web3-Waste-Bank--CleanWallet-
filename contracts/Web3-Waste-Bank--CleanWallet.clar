@@ -321,3 +321,26 @@
          (ok true)
      )
  )
+
+(define-constant burn-rate u100)
+
+(define-public (burn-for-reputation (amount uint))
+     (let (
+         (collector tx-sender)
+         (collector-data (unwrap! (map-get? waste-collectors collector) err-not-registered))
+         (reputation-increase (/ amount burn-rate))
+     )
+         (asserts! (not (var-get paused)) err-paused)
+         (asserts! (> amount u0) err-invalid-amount)
+         (asserts! (>= (ft-get-balance clean-token collector) amount) err-insufficient-balance)
+         (try! (ft-burn? clean-token amount collector))
+         (map-set waste-collectors collector
+             (merge collector-data
+                 {
+                     reputation-score: (+ (get reputation-score collector-data) reputation-increase)
+                 }
+             )
+         )
+         (ok true)
+     )
+ )
